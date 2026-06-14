@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://jisho.org https://api.mymemory.translated.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://www.google.com data:; media-src 'self' data:;">
+<title>辞書 Jisho</title>
+<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- HEADER -->
+  <!-- DeepL modal -->
+  <div id="deeplModal" class="modal-overlay" style="display:none">
+    <div class="modal-box">
+      <div class="modal-title">Configurer DeepL</div>
+      <p class="modal-desc">Crée un compte gratuit sur <b>deepl.com/pro-api</b> et colle ta clé API ci-dessous (500k caractères/mois gratuits).</p>
+      <input id="deeplKeyInput" class="modal-input" type="password" placeholder="Clé API DeepL (ex: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx)">
+      <div class="modal-actions">
+        <button class="btn" id="deeplCancelBtn">Annuler</button>
+        <button class="btn btn-primary" id="deeplSaveBtn">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add shortcut modal -->
+  <div id="shortcutModal" class="modal-overlay" style="display:none">
+    <div class="modal-box">
+      <div class="modal-title">Ajouter un raccourci</div>
+      <p class="modal-desc">Ajoute un site que tu consultes souvent (dictionnaire, actualités, etc.). Il apparaîtra comme un raccourci en haut de l'app.</p>
+      <input id="shortcutNameInput" class="modal-input" type="text" placeholder="Nom (ex: Tae Kim's Grammar)">
+      <input id="shortcutUrlInput" class="modal-input" type="text" placeholder="URL (ex: https://...)">
+      <div class="modal-actions">
+        <button class="btn" id="shortcutModalCancel">Annuler</button>
+        <button class="btn btn-primary" id="shortcutModalSave">Ajouter</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kanji modal -->
+  <div id="kanjiModal" class="modal-overlay" style="display:none">
+    <div class="modal-box modal-box--kanji">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <div class="modal-title">Kanji</div>
+        <button class="btn btn-sm" id="kanjiModalClose">✕</button>
+      </div>
+      <div id="kanjiModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Stats modal -->
+  <div id="statsModal" class="modal-overlay" style="display:none">
+    <div class="modal-box modal-box--stats">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <div class="modal-title">Statistiques</div>
+        <button class="btn btn-sm" id="statsModalClose">✕</button>
+      </div>
+      <div id="viewStats"></div>
+    </div>
+  </div>
+
+  <!-- Settings modal -->
+  <div id="settingsModal" class="modal-overlay" style="display:none">
+    <div class="modal-box modal-box--settings">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <div class="modal-title">Paramètres</div>
+        <button class="btn btn-sm" id="settingsModalClose">✕</button>
+      </div>
+
+      <div class="settings-sec">
+        <div class="settings-sec-title">Raccourci clavier</div>
+        <p class="settings-desc">Raccourci global pour coller une phrase depuis n'importe quelle app.</p>
+        <div class="shortcut-row">
+          <div id="shortcutDisplay" class="shortcut-display"></div>
+          <button class="btn" id="shortcutRecordBtn">Modifier</button>
+        </div>
+        <div id="shortcutRecording" class="shortcut-recording" style="display:none">
+          Appuie sur une combinaison (ex : Ctrl + Shift + J)…
+        </div>
+        <div id="shortcutPreview" class="shortcut-preview" style="display:none">
+          <span id="shortcutPreviewText"></span>
+          <div style="display:flex;gap:6px;margin-top:8px">
+            <button class="btn btn-primary" id="shortcutConfirmBtn">Confirmer</button>
+            <button class="btn" id="shortcutCancelBtn">Annuler</button>
+          </div>
+        </div>
+        <div id="shortcutError" class="shortcut-error" style="display:none">
+          Raccourci invalide ou déjà utilisé par le système.
+        </div>
+      </div>
+
+      <div class="settings-sec">
+        <div class="settings-sec-title">DeepL API</div>
+        <p class="settings-desc">Clé API DeepL Free (500k caractères/mois). Laisse vide pour désactiver.</p>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="password" id="settingsDeeplKey" class="modal-input" style="flex:1" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx">
+          <button class="btn btn-primary" id="settingsDeeplSave">Enregistrer</button>
+        </div>
+        <div id="settingsDeeplStatus" style="margin-top:6px;font-size:12px;color:var(--text3)"></div>
+      </div>
+
+      <div class="settings-sec">
+        <div class="settings-sec-title">Notification de streak (téléphone)</div>
+        <p class="settings-desc">
+          Synchronise ta streak avec un Gist GitHub privé pour recevoir une notif sur ton téléphone (via ntfy) même si l'app est fermée.
+          Renseigne un token GitHub (scope <b>gist</b>) et l'ID d'un Gist privé contenant un fichier <b>streak.json</b>.
+        </p>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+          <input type="password" id="settingsGistToken" class="modal-input" style="flex:1" placeholder="Token GitHub (scope gist)">
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="text" id="settingsGistId" class="modal-input" style="flex:1" placeholder="ID du Gist (ex: 1a2b3c4d5e6f...)">
+          <button class="btn btn-primary" id="settingsGistSave">Enregistrer</button>
+        </div>
+        <div id="settingsGistStatus" style="margin-top:6px;font-size:12px;color:var(--text3)"></div>
+        <button class="btn" id="settingsGistTest" style="margin-top:8px">Tester la synchro</button>
+        <div id="settingsGistTestResult" style="margin-top:6px;font-size:12px;color:var(--text3)"></div>
+      </div>
+
+      <div class="settings-sec">
+        <div class="settings-sec-title">Couleurs</div>
+        <div class="color-rows">
+          <div class="color-row">
+            <label class="color-label">Accent (rouge)</label>
+            <div class="color-row-right">
+              <input type="color" id="colorAccent" class="color-picker">
+              <button class="btn settings-reset-btn" data-color="accent">↺</button>
+            </div>
+          </div>
+          <div class="color-row">
+            <label class="color-label">Mot déjà vu (jaune)</label>
+            <div class="color-row-right">
+              <input type="color" id="colorSeen" class="color-picker">
+              <button class="btn settings-reset-btn" data-color="seen">↺</button>
+            </div>
+          </div>
+          <div class="color-row">
+            <label class="color-label">Mot défini (vert)</label>
+            <div class="color-row-right">
+              <input type="color" id="colorDefined" class="color-picker">
+              <button class="btn settings-reset-btn" data-color="defined">↺</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Grammar modal -->
+  <div id="grammarModal" class="modal-overlay" style="display:none">
+    <div class="modal-box modal-box--grammar">
+      <!-- Viewer state -->
+      <div id="grammarViewer" style="display:none">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px">
+          <button class="btn btn-sm" id="grammarViewerBack">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="15 18 9 12 15 6"/></svg>
+            Retour
+          </button>
+          <span style="flex:1"></span>
+          <button class="btn btn-primary btn-sm" id="grammarViewerEdit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            Modifier
+          </button>
+          <button class="btn btn-sm" id="grammarViewerClose">✕</button>
+        </div>
+        <div id="gvContent" class="grammar-viewer-content"></div>
+      </div>
+
+      <!-- List state -->
+      <div id="grammarList">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <div class="modal-title" style="margin-bottom:0">Fiches grammaticales</div>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-primary btn-sm" id="grammarNewBtn">+ Nouvelle fiche</button>
+            <button class="btn btn-sm" id="grammarModalClose">✕</button>
+          </div>
+        </div>
+        <input id="grammarSearch" class="grammar-search" type="text" placeholder="Rechercher une fiche…">
+        <div id="grammarCards"></div>
+      </div>
+      <!-- Editor state -->
+      <div id="grammarEditor" style="display:none">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+          <button class="btn btn-sm" id="grammarBackBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="15 18 9 12 15 6"/></svg>
+            Retour
+          </button>
+          <span id="grammarEditorTitle" style="font-size:12px;color:var(--text3);flex:1"></span>
+          <button class="btn btn-danger btn-sm" id="grammarDeleteBtn" style="display:none">Supprimer</button>
+          <button class="btn btn-sm" id="grammarEditorClose">✕</button>
+        </div>
+        <div class="grammar-form">
+          <div class="grammar-field">
+            <label class="grammar-label">Titre <span class="grammar-req">*</span></label>
+            <input id="gfTitle" class="grammar-input" type="text" placeholder="ex: 〜てから、〜ている…">
+          </div>
+          <div class="grammar-field">
+            <label class="grammar-label">Niveau JLPT</label>
+            <select id="gfJlpt" class="grammar-input grammar-select">
+              <option value="">—</option>
+              <option value="jlpt-n5">N5</option>
+              <option value="jlpt-n4">N4</option>
+              <option value="jlpt-n3">N3</option>
+              <option value="jlpt-n2">N2</option>
+              <option value="jlpt-n1">N1</option>
+            </select>
+          </div>
+          <div class="grammar-field">
+            <label class="grammar-label">Structure</label>
+            <input id="gfStructure" class="grammar-input" type="text" placeholder="ex: Verbe て-forme + から">
+          </div>
+          <div class="grammar-field">
+            <label class="grammar-label">Explication</label>
+            <div class="rte-toolbar" data-for="gfExplanation">
+              <button type="button" class="rte-btn" data-cmd="bold"><b>G</b></button>
+              <button type="button" class="rte-btn" data-cmd="italic"><i>I</i></button>
+              <button type="button" class="rte-btn" data-cmd="underline"><u>S</u></button>
+              <button type="button" class="rte-btn" data-cmd="formatBlock" data-val="h4">Titre</button>
+              <button type="button" class="rte-btn" data-cmd="insertUnorderedList">• Liste</button>
+              <button type="button" class="rte-btn rte-btn--clear" data-cmd="removeFormat">✕</button>
+            </div>
+            <div id="gfExplanation" class="grammar-input grammar-rte" contenteditable="true" data-placeholder="Explication en français…"></div>
+          </div>
+          <div class="grammar-field">
+            <label class="grammar-label">Exemples</label>
+            <div id="gfExamples"></div>
+            <button class="btn btn-sm" id="gfAddExample" style="margin-top:6px">+ Ajouter un exemple</button>
+          </div>
+          <div class="grammar-field">
+            <label class="grammar-label">Notes libres</label>
+            <div class="rte-toolbar" data-for="gfNotes">
+              <button type="button" class="rte-btn" data-cmd="bold"><b>G</b></button>
+              <button type="button" class="rte-btn" data-cmd="italic"><i>I</i></button>
+              <button type="button" class="rte-btn" data-cmd="underline"><u>S</u></button>
+              <button type="button" class="rte-btn" data-cmd="formatBlock" data-val="h4">Titre</button>
+              <button type="button" class="rte-btn" data-cmd="insertUnorderedList">• Liste</button>
+              <button type="button" class="rte-btn rte-btn--clear" data-cmd="removeFormat">✕</button>
+            </div>
+            <div id="gfNotes" class="grammar-input grammar-rte" contenteditable="true" data-placeholder="Remarques, exceptions, nuances…"></div>
+          </div>
+          <button class="btn btn-primary" id="grammarSaveBtn" style="width:100%;margin-top:4px">Enregistrer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="header">
+    <div class="header-top">
+      <span class="logo">辞書 <span class="logo-accent">Jisho</span></span>
+      <div class="streak-badge" id="headerStreakBadge" data-tip="Série de jours actifs" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M12 2c1 3-3 4-3 8a3 3 0 0 0 6 0c0-1-.5-2-1-2.5 2 0 4 2 4 5.5a6 6 0 0 1-12 0C6 8 9 6 12 2z"/></svg>
+        <span id="headerStreakNum"></span>
+      </div>
+      <div class="ext-links">
+        <div id="customShortcuts" class="custom-shortcuts"></div>
+        <button class="btn-ext btn-ext-add" id="addShortcutBtn" data-tip="Ajouter un raccourci">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
+      <div class="deepl-wrap">
+        <span id="deeplQuota" class="deepl-quota"></span>
+        <div class="header-icon-btns">
+        <button class="btn btn-theme" id="themeBtn" data-tip="Changer le thème"></button>
+        <button class="btn" id="openAnkiBtn" data-tip="Ouvrir Anki">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5" fill="currentColor"/><circle cx="15" cy="9" r="1.5" fill="currentColor"/><path d="M8 15c1.2 1.2 2.6 1.8 4 1.8s2.8-.6 4-1.8"/></svg>
+          Anki
+        </button>
+        <button class="btn" id="grammarModalBtn" data-tip="Fiches grammaticales">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          Grammaire
+        </button>
+        <button class="btn btn-settings" id="settingsBtn" data-tip="Paramètres">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Paramètres
+        </button>
+        <button class="btn" id="statsModalBtn" data-tip="Statistiques">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          Stats
+        </button>
+        <button class="btn btn-deepl" id="deeplBtn" data-tip="Traduction DeepL">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span id="deeplBtnLabel">DeepL</span>
+        </button>
+        </div>
+      </div>
+    </div>
+    <div class="search-row">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <textarea id="searchInput" class="search-input" placeholder="Entrez une phrase japonaise… ex: 日本語を勉強しています" spellcheck="false" autocomplete="off" rows="1"></textarea>
+        <button id="clearInputBtn" class="clear-input-btn" style="display:none" title="Effacer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+        <div id="historyDropdown" class="history-dropdown" style="display:none"></div>
+      </div>
+      <button class="btn btn-primary" id="searchBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Rechercher
+      </button>
+      <div class="search-row-sep"></div>
+      <button class="btn" id="phraseAudioBtn" data-tip="Écouter la phrase">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      </button>
+      <button class="btn" id="pasteBtn" data-tip="Coller depuis le presse-papiers">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14"><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/></svg>
+        Coller
+      </button>
+      <label class="btn reading-file-label" id="importFileBtn" data-tip="Analyser un fichier .txt">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+        Importer
+        <input type="file" accept=".txt,text/plain" id="importFileInput" style="display:none">
+      </label>
+      <button class="btn" id="resetHistoryBtn" data-tip="Effacer l'historique">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- LEFT: results -->
+    <div class="results-panel" id="resultsPanel">
+
+      <div id="emptyState" class="empty-state">
+        <div class="empty-icon">日</div>
+        <p>Entrez une phrase japonaise pour commencer</p>
+      </div>
+      <div id="resultsContent" style="display:none">
+        <div class="sec-label tokens-sec-label">
+          Décomposition morphologique
+          <div class="display-toggle" id="displayToggle">
+            <button class="display-toggle-btn active" data-mode="chips" type="button" title="Affichage par mots">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+              Mots
+            </button>
+            <button class="display-toggle-btn" data-mode="reading" type="button" title="Affichage lecture continue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
+              Lecture
+            </button>
+          </div>
+        </div>
+        <div class="tokens-row" id="tokensRow"></div>
+        <div class="reading-text" id="readingTokensView" style="display:none"></div>
+        <div class="reading-pager" id="readingPager" style="display:none">
+          <button class="btn reading-pager-btn" id="readingPagerPrev" title="Page précédente">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <span class="reading-pager-info" id="readingPagerInfo">1 / 1</span>
+          <button class="btn reading-pager-btn" id="readingPagerNext" title="Page suivante">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+        <div id="grammarDetected" style="display:none"></div>
+        <div class="sec-label" style="margin-top:4px">Résultats Jisho</div>
+        <div id="wordList"></div>
+      </div>
+    </div>
+
+    <!-- Resizer between the two panels -->
+    <div class="panel-resizer" id="panelResizer"></div>
+
+    <!-- RIGHT: detail -->
+    <div class="detail-panel">
+      <div class="tabs">
+        <button class="tab active" id="tabDef">Définition</button>
+        <button class="tab" id="tabSaved">
+          Vocabulaire <span id="savedCount" class="badge">0</span>
+        </button>
+        <button class="tab" id="tabHistory">Historique</button>
+        <button class="tab" id="tabYoutube">YouTube</button>
+      </div>
+
+      <!-- Definition view -->
+      <div id="viewDef">
+        <div id="detailEmpty" class="detail-empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="32" height="32"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Cliquez sur un mot pour voir sa définition</span>
+        </div>
+        <div id="detailContent" style="display:none">
+          <div class="detail-word-row">
+            <div class="detail-word" id="dWord"></div>
+            <div id="dJlpt" style="display:none"></div>
+            <button class="btn btn-audio" id="audioBtn" title="Écouter la prononciation">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="15" height="15"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </button>
+            <button class="add-btn" id="addBtn" title="Ajouter au vocabulaire">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            </button>
+          </div>
+          <div class="detail-kana" id="dKana"></div>
+          <div class="detail-sec">
+            <div class="detail-sec-title" style="display:flex;align-items:center;justify-content:space-between">
+              Traduction française
+              <button class="btn btn-sm" id="kanjiBtn" title="Voir les kanji">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="12" height="12"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg>
+                漢字
+              </button>
+            </div>
+            <div class="fr-def" id="frDef"></div>
+          </div>
+          <div class="detail-sec">
+            <div class="detail-sec-title">Sens (Jisho)</div>
+            <ul class="senses" id="dSenses"></ul>
+          </div>
+          <div class="detail-sec">
+            <div class="detail-sec-title">Contexte d'apparition</div>
+            <div class="ctx-phrase" id="dCtx"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved vocabulary view -->
+      <div id="viewSaved" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <div class="sec-label" style="margin-bottom:0">Mots enregistrés</div>
+          <button class="btn btn-anki" id="ankiImportBtn" style="display:none">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="13" height="13"><polyline points="8 17 12 21 16 17"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+            Envoyer vers Anki <span id="ankiCount" class="badge"></span>
+          </button>
+        </div>
+        <div id="ankiError" style="display:none;font-size:12px;color:#e07b4a;margin-bottom:8px"></div>
+        <div id="savedList"></div>
+      </div>
+
+      <!-- History view -->
+      <div id="viewHistory" style="display:none">
+        <div id="historyList"></div>
+      </div>
+
+      <!-- YouTube subtitles view -->
+      <div id="viewYoutube" style="display:none">
+        <div class="sec-label" style="margin-bottom:8px">Sous-titres YouTube</div>
+        <div class="yt-input-row">
+          <input type="text" id="ytUrlInput" class="grammar-input" placeholder="Lien d'une vidéo YouTube en japonais" spellcheck="false">
+          <button class="btn btn-primary" id="ytLoadBtn">Charger</button>
+        </div>
+        <div id="ytStatus" class="yt-status" style="display:none"></div>
+        <div id="ytResult" style="display:none">
+          <div class="yt-title" id="ytTitle"></div>
+          <div id="ytSubsList" class="yt-subs-list"></div>
+          <div class="yt-pager">
+            <button class="btn yt-pager-btn" id="ytPrevBtn" title="Précédent">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span id="ytPageInfo" class="yt-page-info"></span>
+            <button class="btn yt-pager-btn" id="ytNextBtn" title="Suivant">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<div class="streak-flash" id="streakFlash"></div>
+<div class="streak-popup" id="streakPopup">
+  <div class="streak-popup-card">
+    <div class="streak-popup-flame" id="streakPopupIcon">
+      <svg viewBox="0 0 24 24" fill="currentColor" width="40" height="40"><path d="M12 2c1 3-3 4-3 8a3 3 0 0 0 6 0c0-1-.5-2-1-2.5 2 0 4 2 4 5.5a6 6 0 0 1-12 0C6 8 9 6 12 2z"/></svg>
+    </div>
+    <div class="streak-popup-title" id="streakPopupTitle"></div>
+    <div class="streak-popup-day" id="streakPopupDay"></div>
+    <div class="streak-popup-quote" id="streakPopupQuote"></div>
+  </div>
+</div>
+
+<!-- Galerie des trophées de série -->
+<div class="trophy-modal" id="trophyModal">
+  <div class="trophy-modal-card">
+    <div class="trophy-modal-header">
+      <div class="trophy-modal-title">🏆 Trophées de série</div>
+      <button class="trophy-modal-close" id="trophyModalClose">&times;</button>
+    </div>
+    <div class="trophy-modal-sub">Chaque palier débloque une célébration unique. Continue ta série pour tout découvrir — les paliers non atteints restent secrets !</div>
+    <div class="trophy-grid" id="trophyGrid"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
